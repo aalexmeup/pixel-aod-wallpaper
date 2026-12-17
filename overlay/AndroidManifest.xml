@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.overlay.aodwallpaper">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="28" />
+    <overlay android:targetPackage="android" android:isStatic="true" android:priority="900" />
+    <application android:hasCode="false" />
+</manifest>

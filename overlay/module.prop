@@ -1,0 +1,6 @@
+id=aod-wallpaper-overlay
+name=AOD live wallpaper
+version=1.0
+versionCode=1
+author=aalexmeup
+description=Sets config_dozeSupportsAodWallpaper=true so live wallpapers that support ambient mode (e.g. Xiaomi super wallpapers) show on AOD.
