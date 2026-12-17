@@ -1,1 +1,1 @@
-<resources><string-array name="xposedscope"><item>com.android.systemui</item></string-array></resources>
+<resources><string-array name="xposedscope"><item>com.android.systemui</item><item>com.google.android.apps.nexuslauncher</item></string-array></resources>

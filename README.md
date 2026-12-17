@@ -23,13 +23,46 @@ Stock Pixel AOD hides any wallpaper in two places:
 With both in place, the wallpaper gets `android.wallpaper.goingtosleep`, and the
 Xiaomi super wallpapers switch into their own AOD state (`goToAodState`).
 
+### Screen off
+
+The black reveal scrim still draws normally at first, so whatever app or launcher
+was on top is hidden right away. Once the keyguard has been showing for
+`aodwp_reveal_ms` (600 ms by default), the scrim stops drawing. SystemUI then
+replays the wallpaper's lock → AOD animation through the shade window, so the
+animation is actually visible instead of playing behind the app.
+
+### Launcher animations
+
+A second hook in the Pixel launcher (`com.google.android.apps.nexuslauncher`)
+sends the wallpaper commands from the launcher window while home is visible:
+
+- **Back to home from an app:** snap to the AOD pose, then play the wake-up
+  animation.
+- **Unlock:** configurable. Off by default, so there's no zoom into the
+  desktop pose.
+
+The super wallpapers understand `action_aod`, `action_lock`, `action_desk`
+(plus `action_force_*` variants that jump without animating), `action_msg_in`,
+`action_open_recent`, `action_open_folder` and more.
+
 ## Install
 
 1. Flash `aod-wallpaper-overlay.zip` in KernelSU or Magisk, then reboot.
 2. Install `pixel-aod-wallpaper.apk`, enable it in LSPosed with the
-   **System UI** scope, then restart SystemUI (or reboot).
-3. Open **AOD Wallpaper** from the launcher or the LSPosed module settings and
+   **System UI** and **Pixel Launcher** scopes, then reboot.
+3. Optional, so the Quick Settings tile works without a root prompt:
+   `adb shell pm grant local.aodwp android.permission.WRITE_SECURE_SETTINGS`
+4. Open **AOD Wallpaper** from the launcher or the LSPosed module settings and
    grant root when asked.
+
+The super wallpapers must run as **privileged system apps**, because Android
+only grants `android.permission.AMBIENT_WALLPAPER` to those. Some module
+installers also `pm install` the APK as a normal app, and that `/data/app` copy
+then shadows the privileged one. Picking the wallpaper then fails with
+`SecurityException: ... does not have android.permission.AMBIENT_WALLPAPER`.
+Fix it with `adb shell pm uninstall <package>` and reboot. Check with
+`dumpsys package <package> | grep codePath`, which should be under
+`/system/priv-app`.
 
 The super wallpapers themselves aren't included. The AppPorts ports are on
 Telegram ([t.me/AppPorts](https://t.me/AppPorts)).
@@ -41,10 +74,28 @@ Telegram ([t.me/AppPorts](https://t.me/AppPorts)).
 - **Match Material You colors:** when you pick a wallpaper, also writes
   `theme_customization_overlay_packages` (Mars red, Earth blue, Saturn gold,
   Snow Mountain ice, Geometry purple, Moon monochrome).
+- **Quick Settings tile "AOD wallpaper":** the same on/off switch, one tap
+  from the notification shade.
 - **Super wallpaper list:** every installed `com.miui.miwallpaper.*` style.
   Apps can't set a live wallpaper without `SET_WALLPAPER_COMPONENT`, so the
   app runs its bundled `RootTool` through `app_process` as uid 1000.
   Uid 0 fails `enforcePackageBelongsToUid`.
+
+### Tuning (Settings.Global)
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `aodwp_enabled` | `1` | Wallpaper on AOD on or off (app switch and QS tile). |
+| `aodwp_reveal_ms` | `600` | How long after the keyguard shows before the black scrim is dropped. |
+| `aodwp_seq_sleep` | `0:action_force_lock,30:action_aod` | Sent once the AOD is uncovered. |
+| `aodwp_seq_app` | `0:action_force_aod,30:android.wallpaper.wakingup` | Sent when returning home from an app. |
+| `aodwp_seq_unlock` | `0:action_desk` (empty disables it) | Sent when home appears after unlocking. |
+| `aodwp_fx_enabled` | `1` | Launcher animations on or off. |
+
+Sequences are `delayMs:action` pairs separated by commas, with delays adding
+up. Example: `adb shell settings put global aodwp_seq_unlock ""`. To try a
+sequence live while home is visible:
+`adb shell su -c 'am broadcast -a local.aodwp.WPCMD --es seq "0:action_force_aod,30:action_desk"'`.
 
 ## Crash before first unlock
 
@@ -72,7 +123,12 @@ stubs of the legacy Xposed API. They aren't packaged.
 
 ## Caveats
 
-- Pixel's screen-off "light reveal" animation is skipped while the hook is on.
+- The black screen-off scrim is dropped about 0.6 s after the keyguard shows.
+  If your lock timeout isn't "immediately", the keyguard doesn't show at
+  screen-off, so the AOD stays black as on stock until it does.
+- After a reboot, the ported wallpapers can't start until the first unlock
+  (they aren't direct-boot aware), and Android may give the lock screen its own
+  fallback image. Pick the wallpaper again to set it for both screens.
 - OLED burn-in: the wallpaper is static on the AOD and Pixel's pixel-shift
   only moves the clock. Watch out if the AOD runs for many hours a day.
 - The hooks target SystemUI method names from Android 17. A future SystemUI
